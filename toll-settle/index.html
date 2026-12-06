@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>レンタカー通行料精算</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<style>
+/* VOICE: 落ち着いた実用ツール。道路の案内標識のように、迷わせない。
+   IDEA: 高速道路の緑の案内標識と、通過ごとに積み上がる通行明細。
+   PICTURE: 走行ルート図。ガントリー（読取アーチ）を車が通過すると明細が増える。
+   COLOUR and TYPE: 標識の緑を主役、白、要確認だけオレンジ。Zen Kaku Gothic New。
+   LAYOUT: 緑の帯に契約車両とルート図、その下に明細・精算を1カラムで。 */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0c1411);--ink:light-dark(#10201a,#e6efe9);--mute:light-dark(#55665e,#97aaa0);
+--line:light-dark(#dfe6e2,#22322b);--card:light-dark(#f5f8f6,#121d19);
+--sign:light-dark(#0b6b43,#0a5b3a);--signInk:#ffffff;--acc:#ff6a13;--accSoft:light-dark(#fff1e8,#3a2112);--ok:light-dark(#0b6b43,#5cd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:880px;margin:0 auto}
+.sign{background:var(--sign);color:var(--signInk)}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.1;margin:0 0 6px;font-weight:900;text-wrap:balance}
+h2{font-size:22px;margin:0 0 12px;line-height:1.3}
+.sub{margin:0;opacity:.85}
+.demo{display:inline-block;font-size:13px;border:1px solid rgba(255,255,255,.5);border-radius:6px;padding:2px 8px;margin-bottom:12px}
+.car{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin:18px 0 6px}
+.plate{background:#fff;color:#10201a;border:2px solid #10201a;border-radius:6px;padding:4px 14px;font-weight:900;font-size:20px;white-space:nowrap}
+.meta{font-size:14px;opacity:.9}
+.fig{position:relative;min-height:170px;margin-top:10px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 18px;border-radius:10px;border:2px solid transparent;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pri{background:#fff;color:var(--sign)}
+.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.6)}
+.main{background:var(--sign);color:#fff}
+.line{background:transparent;color:var(--ink);border-color:var(--line)}
+.warn{background:var(--acc);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+form{display:grid;gap:14px;max-width:520px}
+label{display:grid;gap:4px;font-weight:700;font-size:15px}
+input,select{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.hint{font-size:13px;color:var(--mute);font-weight:500}
+.err{color:var(--acc);font-size:14px;min-height:1em}
+.list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.gname{font-weight:700}
+.when{font-size:13px;color:var(--mute)}
+.fee{font-weight:900;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fee s{color:var(--mute);font-weight:500}
+.tag{display:inline-block;font-size:13px;border-radius:6px;padding:0 8px;margin-left:6px;white-space:nowrap}
+.t-ok{background:var(--card);color:var(--ok)}.t-check{background:var(--accSoft);color:var(--acc)}.t-dis{background:var(--card);color:var(--mute)}
+.acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.acts button{min-height:40px;font-size:14px}
+.empty{color:var(--mute);padding:18px 0}
+.sum{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:18px 0}
+.box{background:var(--card);border-radius:12px;padding:14px 16px}
+.box b{display:block;font-size:clamp(26px,5vw,34px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.box span{font-size:14px;color:var(--mute)}
+.save{color:var(--ok);font-weight:700}
+pre{background:var(--card);border-radius:12px;padding:14px;white-space:pre-wrap;font:14px/1.6 inherit}
+.note{font-size:13px;color:var(--mute)}
+[hidden]{display:none!important}
+@media(max-width:600px){.row2,.sum{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="sign band">
+  <div class="wrap">
+    <span class="demo">試作版・サンプルデータ</span>
+    <h1>レンタカー通行料精算</h1>
+    <p class="sub">料金所のない道路でも、返却前に通行料をその場で確認・精算できます。</p>
+    <div id="carInfo" hidden>
+      <div class="car"><span class="plate" id="plateView"></span><span class="meta" id="metaView"></span></div>
+      <div class="fig"><svg id="road" role="img" aria-label="走行ルートとガントリー通過状況"></svg></div>
+      <div class="btns">
+        <button class="pri" id="passBtn">ガントリー通過をシミュレート</button>
+        <button class="ghost" id="resetBtn">最初からやり直す</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section class="band" id="regSec">
+  <div class="wrap">
+    <h2>1. 借りた車を登録</h2>
+    <form id="regForm" novalidate>
+      <label>ナンバー<input id="plate" autocomplete="off" placeholder="例：品川 500 わ 12-34"><span class="hint">レンタカーのナンバーには「わ」「れ」が入っています</span></label>
+      <label>車種区分<select id="cls"><option value="0.8">軽自動車</option><option value="1" selected>普通車</option><option value="1.2">中型車</option><option value="1.65">大型車</option></select></label>
+      <div class="row2">
+        <label>貸出日<input type="date" id="start"></label>
+        <label>返却予定日<input type="date" id="end"></label>
+      </div>
+      <label>支払い方法<select id="pay"><option>登録済みカード（デモ）</option><option>レンタカー会社にまとめて請求（デモ）</option></select><span class="hint">試作のため実際の決済は行いません。カード番号は入力しないでください。</span></label>
+      <p class="err" id="regErr" role="alert"></p>
+      <button class="main" type="submit">登録してドライブ開始</button>
+    </form>
+  </div>
+</section>
+
+<section class="band" id="listSec" hidden>
+  <div class="wrap">
+    <h2>2. 通行明細</h2>
+    <ul class="list" id="list"></ul>
+    <div class="sum">
+      <div class="box"><span>今精算すると</span><b id="totalNow">¥0</b></div>
+      <div class="box"><span>後日請求になった場合（手数料込み）</span><b id="totalLater">¥0</b></div>
+    </div>
+    <p class="save" id="saveMsg"></p>
+    <p class="err" id="setErr" role="alert"></p>
+    <button class="main" id="settleBtn">返却前に精算する（デモ）</button>
+  </div>
+</section>
+
+<section class="band" id="doneSec" hidden>
+  <div class="wrap">
+    <h2>3. 精算完了</h2>
+    <pre id="receipt"></pre>
+    <div class="btns"><button class="line" id="copyBtn">明細をコピー</button></div>
+    <p class="note" id="copyMsg"></p>
+  </div>
+</section>
+
+<footer class="band note">
+  <div class="wrap">
+    ガントリー名・料金・手数料はすべて架空のサンプルです。実在の道路会社、料金、決済には接続していません。
+    データはこのブラウザの中だけに保存されます。
+  </div>
+</footer>
+
+<script>
+{
+const G=[
+  {n:"第1ガントリー 湾岸入口",s:"G1",base:330},
+  {n:"第2ガントリー 臨海JCT",s:"G2",base:520},
+  {n:"第3ガントリー 港北",s:"G3",base:410},
+  {n:"第4ガントリー 山手トンネル",s:"G4",base:690},
+  {n:"第5ガントリー 郊外出口",s:"G5",base:280}
+];
+const LATE_FEE=330; // 後日請求時の1件あたり事務手数料（サンプル）
+const KEY="tollSettleDemo";
+const $=id=>document.getElementById(id);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const yen=n=>"¥"+n.toLocaleString("ja-JP");
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const clsName={"0.8":"軽自動車","1":"普通車","1.2":"中型車","1.65":"大型車"};
+
+let st=null;
+function load(){try{st=JSON.parse(localStorage.getItem(KEY))}catch(e){st=null}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+
+const road=$("road");
+function drawRoad(){
+  const W=road.clientWidth,H=road.clientHeight;if(!W)return;
+  const narrow=W<520,pad=28,y=H*0.55,n=G.length;
+  const xs=G.map((g,i)=>pad+(W-pad*2)*(i+.5)/n);
+  const passed=st?st.passes.length:0;
+  const carX=passed===0?pad:xs[(passed-1)%n];
+  let h=`<rect x="0" y="${y-22}" width="${W}" height="44" rx="8" fill="rgba(0,0,0,.28)"/>`;
+  h+=`<line x1="8" y1="${y}" x2="${W-8}" y2="${y}" stroke="#fff" stroke-width="2" stroke-dasharray="14 12" opacity=".7"/>`;
+  G.forEach((g,i)=>{
+    const done=st&&st.passes.some(p=>p.g===i);
+    const c=done?"#fff":"rgba(255,255,255,.45)";
+    h+=`<path d="M${xs[i]-20} ${y+24}V${y-40}H${xs[i]+20}V${y+24}" fill="none" stroke="${c}" stroke-width="4" stroke-linejoin="round"/>`;
+    h+=`<circle cx="${xs[i]}" cy="${y-40}" r="5" fill="${done?"#ff6a13":c}"/>`;
+    h+=`<text x="${xs[i]}" y="${y-54}" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">${narrow?g.s:esc(g.n.replace(/^第\dガントリー /,""))}</text>`;
+  });
+  h+=`<g style="transition:transform .6s ease" transform="translate(${carX-16},${y-9})"><rect width="32" height="18" rx="5" fill="#ff6a13"/><rect x="18" y="3" width="9" height="12" rx="2" fill="#fff" opacity=".85"/></g>`;
+  h+=`<text x="8" y="${H-6}" fill="#fff" font-size="13" opacity=".85">通過 ${passed} 回</text>`;
+  road.innerHTML=h;
+}
+const ro=new ResizeObserver(drawRoad);ro.observe(road);
+
+function feeOf(i){return Math.round(G[i].base*Number(st.cls)/10)*10}
+
+function render(){
+  const has=!!st;
+  $("regSec").hidden=has;
+  $("carInfo").hidden=!has;
+  $("listSec").hidden=!has||st.settled;
+  $("doneSec").hidden=!has||!st.settled;
+  if(!has){drawRoad();return}
+  $("plateView").textContent=st.plate;
+  $("metaView").textContent=`${clsName[st.cls]}・${st.start} 〜 ${st.end}・${st.pay}`;
+  $("passBtn").disabled=st.settled;
+  const L=$("list");
+  if(!st.passes.length){L.innerHTML=`<li class="empty">まだ通過記録はありません。「ガントリー通過をシミュレート」を押してみてください。</li>`}
+  else L.innerHTML=st.passes.map((p,k)=>{
+    const tag=p.status==="ok"?`<span class="tag t-ok">確定</span>`:p.status==="check"?`<span class="tag t-check">要確認：読取精度 ${p.conf}%</span>`:`<span class="tag t-dis">異議申立中</span>`;
+    const fee=p.status==="disputed"?`<s>${yen(p.fee)}</s>`:yen(p.fee);
+    const acts=p.status==="check"?`<div class="acts"><button class="main" data-a="ok" data-k="${k}">自分の通行です</button><button class="line" data-a="dis" data-k="${k}">身に覚えがない</button></div>`
+      :p.status==="disputed"?`<div class="acts"><button class="line" data-a="ok" data-k="${k}">異議を取り下げる</button></div>`:"";
+    return `<li><div><div class="gname">${esc(G[p.g].n)}${tag}</div><div class="when">${esc(p.time)}</div></div><div class="fee">${fee}</div>${acts}</li>`;
+  }).join("");
+  const ok=st.passes.filter(p=>p.status==="ok");
+  const now=ok.reduce((a,p)=>a+p.fee,0);
+  const later=now+ok.length*LATE_FEE;
+  $("totalNow").textContent=yen(now);
+  $("totalLater").textContent=yen(later);
+  $("saveMsg").textContent=ok.length?`今精算すれば、後日請求より ${yen(later-now)} 安くなります（サンプル試算）`:"";
+  $("settleBtn").disabled=!st.passes.length;
+  if(st.settled)$("receipt").textContent=receiptText();
+  drawRoad();
+}
+
+function receiptText(){
+  const ok=st.passes.filter(p=>p.status==="ok"),dis=st.passes.filter(p=>p.status==="disputed");
+  let t=`レンタカー通行料 精算明細（デモ）\nナンバー：${st.plate}\n車種：${clsName[st.cls]}\n期間：${st.start} 〜 ${st.end}\n支払い：${st.pay}\n精算日時：${st.settledAt}\n\n`;
+  t+=ok.map(p=>`${p.time}  ${G[p.g].n}  ${yen(p.fee)}`).join("\n")||"（確定した通行なし）";
+  t+=`\n\n合計：${yen(ok.reduce((a,p)=>a+p.fee,0))}`;
+  if(dis.length)t+=`\n異議申立中：${dis.length}件（調査後に別途連絡）`;
+  return t;
+}
+
+$("start").value=today();$("end").value=today();
+$("regForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  const plate=$("plate").value.trim(),start=$("start").value,end=$("end").value;
+  if(!plate){$("regErr").textContent="ナンバーを入力してください。";return}
+  if(!start||!end||end<start){$("regErr").textContent="返却予定日は貸出日と同じか、それより後にしてください。";return}
+  if(!/[われ]/.test(plate)&&!$("regErr").dataset.warned){$("regErr").dataset.warned="1";$("regErr").textContent="「わ」「れ」が見当たりません。レンタカーのナンバーで合っていれば、もう一度押してください。";return}
+  $("regErr").textContent="";delete $("regErr").dataset.warned;
+  st={plate,cls:$("cls").value,start,end,pay:$("pay").value,passes:[],settled:false};
+  save();render();
+});
+
+$("passBtn").addEventListener("click",()=>{
+  if(!st||st.settled)return;
+  const g=st.passes.length%G.length;
+  const conf=Math.random()<.25?Math.floor(70+Math.random()*15):Math.floor(97+Math.random()*3);
+  const d=new Date();
+  const time=`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}:${String(d.getSeconds()).padStart(2,"0")}`;
+  st.passes.push({g,time,fee:feeOf(g),conf,status:conf<90?"check":"ok"});
+  save();render();
+});
+
+$("list").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-a]");if(!b)return;
+  const p=st.passes[Number(b.dataset.k)];
+  p.status=b.dataset.a==="ok"?"ok":"disputed";
+  save();render();
+});
+
+$("settleBtn").addEventListener("click",()=>{
+  if(st.passes.some(p=>p.status==="check")){$("setErr").textContent="「要確認」の通行が残っています。自分の通行かどうかを選んでから精算してください。";return}
+  $("setErr").textContent="";
+  const d=new Date();
+  st.settled=true;st.settledAt=`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+  save();render();
+});
+
+$("resetBtn").addEventListener("click",()=>{st=null;try{localStorage.removeItem(KEY)}catch(e){}render()});
+
+$("copyBtn").addEventListener("click",async()=>{
+  try{await navigator.clipboard.writeText(receiptText());$("copyMsg").textContent="明細をコピーしました。"}
+  catch(e){$("copyMsg").textContent="コピーできませんでした。上の明細を長押しして選択してください。"}
+});
+
+load();render();
+}
+</script>
+</body>
+</html>
