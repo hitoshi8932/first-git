@@ -119,6 +119,7 @@ textarea{min-height:84px;resize:vertical}
       <label>お名前<input id="fName" autocomplete="name" placeholder="例：山田 花子"></label>
       <label>電話番号<input id="fTel" type="tel" autocomplete="tel" inputmode="tel" placeholder="例：090-1234-5678"><span class="hint">予約の確認や変更のご連絡に使います</span></label>
       <label>気になる症状（任意）<textarea id="fMemo" placeholder="例：右の腰が痛い。2日前から。"></textarea><span class="hint">症状は院内でのみ使います。言いにくいことは来院時で大丈夫です。</span></label>
+      <label style="display:flex;gap:10px;align-items:flex-start;font-weight:500"><input type="checkbox" id="fAgree" style="min-height:0;width:22px;height:22px;margin-top:3px;flex:none">症状を書いた場合、その内容を施術のために院が使うことに同意します（[プライバシーポリシー]）</label>
       <p class="err" id="fErr" role="alert"></p>
       <button class="primary" type="submit" id="submit">この内容で予約する</button>
     </form>
@@ -153,12 +154,12 @@ textarea{min-height:84px;resize:vertical}
 
 <script>
 {
-const CAP=2,KEY="seikotsuDemo1";
+const CAP=2,KEY="seikotsuDemo2";
 const MENUS=[
   {id:"first",n:"初診",d:"問診と施術",min:60},
-  {id:"ins",n:"保険施術",d:"ケガ・急な痛み",min:30},
-  {id:"pelvis",n:"骨盤矯正",d:"姿勢・産後",min:30},
-  {id:"mas",n:"マッサージ",d:"肩こり・疲れ",min:60}
+  {id:"ins",n:"保険施術",d:"打撲・捻挫・挫傷など",min:30},
+  {id:"self30",n:"自費施術",d:"内容は院にご相談ください",min:30},
+  {id:"self60",n:"自費施術",d:"内容は院にご相談ください",min:60}
 ];
 const SAMPLE=["田中","佐藤","鈴木","高橋","伊藤","渡辺","中村","小林","加藤","吉田","山本","松本"];
 const WD="日月火水木金土";
@@ -258,13 +259,14 @@ $("form").addEventListener("submit",e=>{
   if(sel.start==null)return err("時間を選んでください。");
   if(!name)return err("お名前を入力してください。");
   if(!/^[0-9０-９\-－ ]{10,14}$/.test(tel))return err("電話番号をご確認ください（例：090-1234-5678）。");
+  if(memo&&!$("fAgree").checked)return err("症状を書いた場合は、同意のチェックを入れてください（症状は空欄でも予約できます）。");
   if(freeFor(sel.day,sel.start,m.min)<=0){sel.start=null;renderPatient();return err("この時間はちょうど埋まってしまいました。別の時間を選んでください。")}
   err("");
   const id="W"+String(Date.now()).slice(-6);
   st.b.push({id,date:sel.day,start:sel.start,dur:m.min,menu:m.id,name:name+" 様",tel,memo,mine:true,net:true,status:"booked"});
   save();
   $("dCode").textContent="予約番号 "+id;
-  $("dText").textContent=`${md(sel.day)} ${hm(sel.start)}〜　${m.n}（${m.min}分）。保険証をお持ちください。`;
+  $("dText").textContent=`${md(sel.day)} ${hm(sel.start)}〜　${m.n}（${m.min}分）。マイナ保険証（または資格確認書）をお持ちください。`;
   $("flow").hidden=true;$("done").hidden=false;sel.start=null;$("form").reset();renderPatient();
   $("done").scrollIntoView({behavior:"smooth",block:"start"});
 });
